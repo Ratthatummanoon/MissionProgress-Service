@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/eventbridge"
 	ebtypes "github.com/aws/aws-sdk-go-v2/service/eventbridge/types"
 
+	evtpub "github.com/Ratthatummanoon/CS366-MissionProgress-Service/internal/events"
 	"github.com/Ratthatummanoon/CS366-MissionProgress-Service/internal/repository"
 )
 
@@ -74,17 +75,20 @@ func handler(ctx context.Context) error {
 
 		// Publish to EventBridge
 		ebCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		_, pubErr := ebClient.PutEvents(ebCtx, &eventbridge.PutEventsInput{
+		output, pubErr := ebClient.PutEvents(ebCtx, &eventbridge.PutEventsInput{
 			Entries: []ebtypes.PutEventsRequestEntry{
 				{
 					Source:       aws.String(source),
-					DetailType:  aws.String(entry.EventType),
-					Detail:      aws.String(entry.EventPayload),
+					DetailType:   aws.String(entry.EventType),
+					Detail:       aws.String(entry.EventPayload),
 					EventBusName: aws.String(busName),
 				},
 			},
 		})
 		cancel()
+		if pubErr == nil {
+			pubErr = evtpub.ValidatePutEventsResult(output, 1)
+		}
 
 		if pubErr != nil {
 			newRetryCount := entry.RetryCount + 1

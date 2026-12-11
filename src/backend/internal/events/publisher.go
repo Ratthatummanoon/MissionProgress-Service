@@ -63,16 +63,19 @@ func (p *Publisher) publish(ctx context.Context, detailType string, payload inte
 	ebCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 
-	_, err = p.ebClient.PutEvents(ebCtx, &eventbridge.PutEventsInput{
+	output, err := p.ebClient.PutEvents(ebCtx, &eventbridge.PutEventsInput{
 		Entries: []ebtypes.PutEventsRequestEntry{
 			{
 				Source:       aws.String(source),
-				DetailType:  aws.String(detailType),
-				Detail:      aws.String(string(data)),
+				DetailType:   aws.String(detailType),
+				Detail:       aws.String(string(data)),
 				EventBusName: aws.String(p.busName),
 			},
 		},
 	})
+	if err == nil {
+		err = ValidatePutEventsResult(output, 1)
+	}
 	if err != nil {
 		log.Printf("ERROR: EventBridge publish failed for %s: %v - saving to outbox", detailType, err)
 		p.saveToOutbox(ctx, detailType, string(data))
